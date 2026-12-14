@@ -2,14 +2,20 @@
 import pygame
 import sys, time, random
 from pyswip import Prolog, Functor, Variable, Query
+from busca import a_star, acao
 
 import pathlib
 current_path = str(pathlib.Path().resolve())
 
 elapsed_time = 0
-auto_play_tempo = 0.5
-auto_play = False # desligar para controlar manualmente
+auto_play_tempo = 0.05
+auto_play = True # desligar para controlar manualmente
 show_map = False
+
+LIMITE_ACOES = 1000 # se entrar em loop nao ficar preso
+fim = False
+num_acoes = 0
+ouro_coletado = 0
 
 scale = 60
 size_x = 12
@@ -57,22 +63,69 @@ def get_posicao():
     posicao = resultados[0]
     return (posicao['X'], posicao['Y'], posicao['P'])
 
-def decisao():
+# def decisao():
 
-    acao = ""    
+#     acao = ""    
     
-    acoes = list(prolog.query("executa_acao(X)"))
-    if len(acoes) > 0:
-        acao = acoes[0]['X']
+#     acoes = list(prolog.query("executa_acao(X)"))
+#     if len(acoes) > 0:
+#         acao = acoes[0]['X']
 
-    return acao
+#     return acao
+def decisao():
+    list(prolog.query("atualiza_obs"))
+    p = list(prolog.query("posicao(X,Y,D)"))[0]
+    origem = (p['X'], p['Y'], str(p['D']))
+    seguros = [
+        (p['X'], p['Y']) for p in prolog.query("seguro(X,Y)")
+    ]
+    destinos = list(prolog.query(
+        "seguro_nao_visitado(X,Y); incerto_nao_visitado(X,Y)"
+    ))
+    # limpar caminhos anteriories
+    list(prolog.query("retractall(caminho_candidato(_,_,_))"))
+    for d in destinos:
+        destino = (d['X'],d['Y'])
+        caminho = a_star(origem, destino, seguros+[destino])
+        if caminho is None or len(caminho) < 2: # nao tem caminho ou ja está no destino
+            continue
+
+        custo = len(caminho) -1
+        agir = acao(caminho)
+        risco = list(prolog.query(f"risco({destino[0]}, {destino[1]}, R)"))[0]['R']
+        # guarda na base
+        prolog.assertz(f"caminho_candidato({risco},{custo},{agir})")
+    res = list(prolog.query("executa_acao(A)"))
+    return str(res[0]['A'])
+        
+    
 
 
 def exec_prolog(a):
-    global last_action
+    global last_action, num_acoes, ouro_coletado
     if a != "":
-        list(prolog.query(a))
+        antes = list(prolog.query("pontuacao(P)"))[0]['P']
+        res = list(prolog.query(a))
+        if res:
+            num_acoes +=1
+            dps = list(prolog.query("pontuacao(P)"))[0]['P']
+            if a == 'pegar' and dps-antes == 495:
+                ouro_coletado+=1
     last_action = a
+
+def encerrar(motivo):
+    global fim
+
+    fim = True
+
+    print("\n===== RESULTADO FINAL =====")
+    print("Motivo:", motivo)
+    print("Pontuacao:", pontuacao)
+    print("Energia:", energia)
+    print("Ouro coletado:", ouro_coletado)
+    print("Numero de acoes:", num_acoes)
+    print("Sobreviveu:", energia > 0)
+    print("===========================")
 
 def update_prolog():
     global player_pos, mapa, energia, pontuacao,visitados, show_map
@@ -268,17 +321,33 @@ def load():
 def update(dt, screen):
     
     global elapsed_time
-    
+
+    if fim:
+        return
     elapsed_time += dt
     
     if (elapsed_time / 1000) > auto_play_tempo:
-        
-        if auto_play and player_pos[2] != 'morto':
-            exec_prolog(decisao())
+        if auto_play:
+            if energia <= 0:
+                encerrar("Agente morreu.")
+                return
+            if ouro_coletado == 3:
+                encerrar("Todo ouro foi coletado.")
+                return
+            if num_acoes >= LIMITE_ACOES:
+                encerrar("Limite de acoes foi atingido.")
+                return
+            agir = decisao()
+            if agir == 'encerrar':
+                encerrar("Nenhum destino possivel.")
+                return
+            exec_prolog(agir)
             update_prolog()
-       
+            if energia <= 0:
+                encerrar("Agente morreu.")
+            elif ouro_coletado==3:
+                encerrar("Todo ouro foi coletado.")
         elapsed_time = 0
-        
     
 
 def key_pressed(event):
