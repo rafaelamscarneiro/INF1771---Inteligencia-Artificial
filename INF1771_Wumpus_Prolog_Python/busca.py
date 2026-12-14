@@ -82,6 +82,20 @@ def reconstruir_caminho(predecessors, estado_final):
     caminho.reverse()
     return caminho    
 
+def acao(caminho):
+    if caminho is None or len(caminho) < 2:
+        return None
+    atual = caminho[0]
+    prox = caminho[1]
+    if atual[:2] != prox[:2]:
+        return "andar"
+    if DIREITA[atual[2]] == prox[2]:
+        return "virar_direita"
+    if ESQUERDA[atual[2]] == prox[2]:
+        return "virar_esquerda"
+
+    return None
+
 if __name__ == "__main__":
     seguros = [(1,1), (2,1), (3,1)]
 
