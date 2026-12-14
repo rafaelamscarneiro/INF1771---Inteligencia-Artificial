@@ -1,4 +1,4 @@
-﻿#!/usr/bin/env python
+#!/usr/bin/env python
 
 """GameAI.py: INF1771 GameAI File - Where Decisions are made."""
 #############################################################
@@ -249,38 +249,43 @@ class GameAI():
             return 'pegar_powerup', 'coleta'
         if 'bluelight' in obs or 'weaklight' in obs:
             return 'pegar_ouro', 'coleta'
-        # fugir 
+        # fugir             
         if self.energy <= 20 and (self.dano_recente or inimigo or 'steps' in obs):
             # aceita risco de teletransporte
-            saidas = adj & self.sem_poco 
-            grupo = saidas & seguros
-            if len(grupo) == 0:
-                grupo = saidas
-            if len(grupo) > 0:
-                if atras in grupo:
-                    return 'andar_re', 'fuga'
-                destino = None
-                for p in grupo:
-                    if p == frente and inimigo:
-                        continue
-                    destino = p
-                    break
-                if destino is None:
-                    destino = frente
-                permitidos = seguros | {atual, destino}
-                return self.acao_para(atual, destino, permitidos), 'fuga'
+            # saidas = adj & self.sem_poco 
+            # grupo = saidas & seguros
+            # if len(grupo) == 0:
+            #     grupo = saidas
+            # if len(grupo) > 0:
+            #     if atras in grupo:
+            #         return 'andar_re', 'fuga'
+            #     destino = None
+            #     for p in grupo:
+            #         if p == frente and inimigo:
+            #             continue
+            #         destino = p
+            #         break
+            #     if destino is None:
+            #         destino = frente
+            #     permitidos = seguros | {atual, destino}
+            if atras in seguros:
+                return 'andar_re', 'fuga'
+            destino = max(seguros)
+            return self.acao_para(atual, destino, seguros), 'fuga'
             # se nao houver saída, autodestruicao p outra pessoa nao ganhar pontos
-            pocos = adj & self.pocos
-            if self.dano_recente and pocos:
-                if atras in pocos:
-                    return 'andar_re', 'autodestruicao'
+            if self.energy < 10:
+                pocos = self.pocos
+                # if self.dano_recente and pocos:
+                #     if atras in pocos:
+                #         return 'andar_re', 'autodestruicao'
                 destino = min(pocos)
                 return self.acao_para(atual, destino, {atual, destino}), 'autodestruicao'
-            # combate
-            if inimigo:
-                return 'atacar', 'defesa'
+            
+            # # combate
+            # if inimigo:
+            #     return 'atacar', 'defesa'
 
-            return 'virar_direita', 'defesa'
+            # return 'virar_direita', 'defesa'
 
         #atacar
         if inimigo:
