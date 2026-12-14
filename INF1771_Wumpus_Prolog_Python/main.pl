@@ -5,6 +5,7 @@
 :-dynamic certeza/2.
 :-dynamic energia/1.
 :-dynamic pontuacao/1.
+:- dynamic caminho_candidato/3.
 
 :-consult('mapa.pl').
 
@@ -225,8 +226,8 @@ tipo_perigo(passos).
 perigo(X, Y, Z) :- memory(X, Y, L), member(Z, L), tipo_perigo(Z).
 perigo_possivel(X, Y, Z) :- perigo(X, Y, Z), \+certeza(X, Y).
 perigo_confirmado(X, Y, Z) :- perigo(X, Y, Z), certeza(X, Y).
+incerto_nao_visitado(X,Y) :- perigo_possivel(X,Y,_), \+visitado(X,Y), \+posicao(X,Y,_).
 					
-
 %Quando posição não tem observações
 observacao_vazia:- adj_cand_obs(LP), observacao_vazia(LP).
 observacao_vazia([]) :- !.
@@ -325,6 +326,20 @@ executa_acao(pegar) :- posicao(X, Y, _),
 %executa_acao(pegar) :- posicao(PX, PY,_), tem_ouro(PX, PY), !.
 %executa_acao(voltar) :- peguei_todos_ouros,!.
 
+% avaliacao de risco
+peso_perigo(passos, 1).
+peso_perigo(palmas, 2).
+peso_perigo(brisa, 4).
 
+risco(X,Y,R) :-
+    memory(X,Y,L),
+    findall(P, (member(Z,L), peso_perigo(Z,P)), Pesos),
+    sum_list(Pesos,R).
 
+% escolher caminho 
+executa_acao(A) :- 
+	findall([R,C,Acao], caminho_candidato(R,C,Acao), L), % pega os caminhos candidatos
+    sort(L, Ordenados), % a prioridade é o baixo risco
+    Ordenados = [[_,_,A]|_], !.
 
+executa_acao(encerrar).
